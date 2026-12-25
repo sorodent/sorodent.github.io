@@ -1,0 +1,212 @@
+import { generate, neighbor, solve, N, E, S, W } from './maze.js';
+
+const canvas = document.querySelector('canvas');
+const card = document.querySelector('section');
+const ctx = canvas.getContext('2d');
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const CELL = 44;
+const EXPLORE_MS = 700;
+const CELLS_PER_SECOND = 9;
+const REST_MS = 900;
+
+let width, height, cw, ch, maze, walls, mouse, cheese, run;
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const center = (cell) => [((cell % maze.cols) + 0.5) * cw, (Math.floor(cell / maze.cols) + 0.5) * ch];
+
+function build() {
+  const box = canvas.getBoundingClientRect();
+  const text = card.getBoundingClientRect();
+  const scale = devicePixelRatio || 1;
+  width = box.width;
+  height = box.height;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+  const cols = Math.max(2, Math.round(width / CELL));
+  const rows = Math.max(2, Math.round(height / CELL));
+  cw = width / cols;
+  ch = height / rows;
+
+  const blocked = new Set();
+  for (let y = Math.floor((text.top - box.top) / ch); y < rows; y++) {
+    for (let x = 0; x < Math.min(cols, Math.ceil((text.right - box.left) / cw)); x++) blocked.add(y * cols + x);
+  }
+  maze = generate(cols, rows, blocked);
+  walls = wallPath();
+  mouse = maze.cells[0];
+  chase(pick(maze.cells.slice(1)));
+}
+
+function wallPath() {
+  const path = new Path2D();
+  const inside = new Set(maze.cells);
+  for (const cell of maze.cells) {
+    const x = (cell % maze.cols) * cw;
+    const y = Math.floor(cell / maze.cols) * ch;
+    const edges = [
+      [N, x, y, x + cw, y],
+      [W, x, y, x, y + ch],
+      [S, x, y + ch, x + cw, y + ch],
+      [E, x + cw, y, x + cw, y + ch],
+    ];
+    for (const [dir, x1, y1, x2, y2] of edges) {
+      if (maze.links[cell] & dir) continue;
+      if ((dir === S || dir === E) && inside.has(neighbor(maze, cell, dir))) continue;
+      path.moveTo(x1, y1);
+      path.lineTo(x2, y2);
+    }
+  }
+  return path;
+}
+
+function chase(target) {
+  cheese = target;
+  run = { ...solve(maze, mouse, cheese), start: performance.now() };
+  if (still.matches) draw(run.start);
+}
+
+function pointOnPath(progress) {
+  const i = Math.min(Math.floor(progress), run.path.length - 1);
+  const [x1, y1] = center(run.path[i]);
+  const [x2, y2] = center(run.path[Math.min(i + 1, run.path.length - 1)]);
+  const t = progress - i;
+  return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+}
+
+function strokePath(from, to) {
+  ctx.beginPath();
+  ctx.moveTo(...pointOnPath(from));
+  for (let i = Math.floor(from) + 1; i < to; i++) ctx.lineTo(...center(run.path[i]));
+  ctx.lineTo(...pointOnPath(to));
+  ctx.stroke();
+}
+
+function drawCheese(size) {
+  const [x, y] = center(cheese);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size, size);
+  ctx.fillStyle = '#ffcb2e';
+  ctx.beginPath();
+  ctx.moveTo(-13, 3);
+  ctx.lineTo(11, -10);
+  ctx.quadraticCurveTo(14, -4, 13, 3);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#f0a81c';
+  ctx.fillRect(-13, 3, 26, 8);
+  ctx.fillStyle = '#b87708';
+  for (const [hx, hy, r] of [[-6, 7, 2.2], [4, 6, 2.6], [7, -3, 2]]) {
+    ctx.beginPath();
+    ctx.arc(hx, hy, r, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMouse(progress, now) {
+  const [x, y] = pointOnPath(progress);
+  const last = run.path.length - 1;
+  const [ax, ay] = pointOnPath(Math.max(0, progress - 0.35));
+  const [bx, by] = pointOnPath(Math.min(last, progress + 0.35));
+  const angle = Math.atan2(by - ay, bx - ax);
+  const moving = progress > 0 && progress < last;
+  const wiggle = moving ? Math.sin(now / 45) * 3 : 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.scale(1.25, 1.25);
+  ctx.strokeStyle = '#ff9db0';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-9, 0);
+  ctx.quadraticCurveTo(-16, wiggle * 2, -22, -wiggle);
+  ctx.stroke();
+  ctx.fillStyle = '#f7fbf8';
+  ctx.beginPath();
+  ctx.ellipse(-1, 0, 11, 7.5, 0, 0, 7);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(15, 0);
+  ctx.quadraticCurveTo(8, -8, 1, -6);
+  ctx.lineTo(1, 6);
+  ctx.quadraticCurveTo(8, 8, 15, 0);
+  ctx.fill();
+  ctx.fillStyle = '#ff9db0';
+  for (const [ex, ey, r] of [[3, -6.5, 4], [3, 6.5, 4], [15, 0, 1.8]]) {
+    ctx.beginPath();
+    ctx.arc(ex, ey, r, 0, 7);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#06291d';
+  for (const ey of [-2.8, 2.8]) {
+    ctx.beginPath();
+    ctx.arc(9, ey, 1.3, 0, 7);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function draw(now) {
+  const elapsed = Math.max(0, now - run.start);
+  const last = run.path.length - 1;
+  const progress = still.matches
+    ? 0
+    : Math.min(last, Math.max(0, ((elapsed - EXPLORE_MS) / 1000) * CELLS_PER_SECOND));
+  const searched = still.matches ? 1 : Math.min(1, elapsed / EXPLORE_MS);
+  mouse = run.path[Math.round(progress)];
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.lineCap = ctx.lineJoin = 'round';
+
+  ctx.fillStyle = 'rgb(255 255 255 / 0.09)';
+  ctx.beginPath();
+  for (const cell of run.explored.slice(0, Math.ceil(run.explored.length * searched))) {
+    ctx.rect((cell % maze.cols) * cw, Math.floor(cell / maze.cols) * ch, cw + 0.5, ch + 0.5);
+  }
+  ctx.fill();
+
+  if (searched === 1) {
+    ctx.strokeStyle = '#ffcb2e';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([1, 11]);
+    strokePath(progress, last);
+    ctx.setLineDash([]);
+  }
+
+  ctx.strokeStyle = '#a5e3c4';
+  ctx.lineWidth = 5;
+  ctx.stroke(walls);
+
+  const arrivedAt = EXPLORE_MS + (last / CELLS_PER_SECOND) * 1000;
+  const eaten = still.matches ? 0 : Math.min(1, Math.max(0, (elapsed - arrivedAt) / 300));
+  if (eaten < 1) drawCheese(1 - eaten);
+  drawMouse(progress, now);
+
+  if (!still.matches && elapsed > arrivedAt + REST_MS) chase(pick(maze.cells.filter((c) => c !== mouse)));
+}
+
+function frame(now) {
+  if (!still.matches) draw(now);
+  requestAnimationFrame(frame);
+}
+
+canvas.addEventListener('pointerdown', (event) => {
+  const box = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - box.left) / cw);
+  const y = Math.floor((event.clientY - box.top) / ch);
+  const cell = y * maze.cols + x;
+  if (maze.cells.includes(cell) && cell !== mouse) chase(cell);
+});
+document.querySelector('button').addEventListener('click', build);
+still.addEventListener('change', build);
+
+const observer = new ResizeObserver(build);
+observer.observe(canvas);
+observer.observe(card);
+build();
+requestAnimationFrame(frame);
