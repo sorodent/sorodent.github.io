@@ -50,20 +50,23 @@ p {
   text-wrap: pretty;
 }
 
-.hint {
-  margin-top: 0.75rem;
+.quote {
   color: var(--wall);
+}
+
+.answer {
+  margin-top: 0.75rem;
+  font-weight: 600;
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 1.25rem;
   margin-top: 1.75rem;
 }
 
-a,
-button {
+a {
   padding: 0.7rem 1.2rem;
   border: 2px solid var(--cheese);
   border-radius: 0.5rem;
@@ -71,12 +74,21 @@ button {
   color: var(--ink);
   font: 600 1rem/1.2 Figtree, system-ui, sans-serif;
   text-decoration: none;
-  cursor: pointer;
 }
 
 button {
-  background: transparent;
-  color: var(--cheese);
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  cursor: pointer;
+}
+
+svg {
+  display: block;
+  width: 4rem;
+  transform-origin: 50% 100%;
+  transition: transform 0.15s;
 }
 
 a:hover {
@@ -84,9 +96,18 @@ a:hover {
   border-color: var(--paper);
 }
 
-button:hover {
-  background: var(--cheese);
-  color: var(--ink);
+button:hover svg {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+button:active svg {
+  transform: scale(1.1, 0.8);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  svg {
+    transition: none;
+  }
 }
 
 :focus-visible {
