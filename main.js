@@ -1,7 +1,9 @@
+import { burst, crumbAt } from './crumbs.js';
 import { generate, neighbor, solve, N, E, S, W } from './maze.js';
 
 const canvas = document.querySelector('canvas');
 const card = document.querySelector('section');
+const button = document.querySelector('button');
 const ctx = canvas.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -9,8 +11,13 @@ const CELL = 44;
 const EXPLORE_MS = 700;
 const CELLS_PER_SECOND = 9;
 const REST_MS = 900;
+const RIPPLE_MS = 800;
 
-let width, height, cw, ch, maze, walls, mouse, cheese, run;
+const muffin = new Image();
+muffin.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(button.querySelector('svg')))}`;
+
+let width, height, cw, ch, maze, walls, mouse, treat, run, ripple;
+let crumbs = [];
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const center = (cell) => [((cell % maze.cols) + 0.5) * cw, (Math.floor(cell / maze.cols) + 0.5) * ch];
@@ -36,8 +43,9 @@ function build() {
   }
   maze = generate(cols, rows, blocked);
   walls = wallPath();
-  mouse = maze.cells[0];
-  chase(pick(maze.cells.slice(1)));
+  ripple = null;
+  if (!maze.cells.includes(mouse)) mouse = maze.cells[0];
+  chase(pick(maze.cells.filter((c) => c !== mouse)));
 }
 
 function wallPath() {
@@ -62,9 +70,24 @@ function wallPath() {
   return path;
 }
 
-function chase(target) {
-  cheese = target;
-  run = { ...solve(maze, mouse, cheese), start: performance.now() };
+function pressMuffin() {
+  const oldWalls = walls;
+  build();
+  if (!still.matches) {
+    const now = performance.now();
+    const box = canvas.getBoundingClientRect();
+    const from = button.getBoundingClientRect();
+    const x = from.left + from.width / 2 - box.left;
+    const y = from.top + from.height / 3 - box.top;
+    ripple = { x, y, oldWalls, start: now };
+    crumbs = [...crumbs.filter((c) => crumbAt(c, now)), ...burst(x, y, now)];
+  }
+  chase(treat.cell, true, still.matches ? 0 : RIPPLE_MS);
+}
+
+function chase(cell, isMuffin = false, delay = 0) {
+  treat = { cell, isMuffin };
+  run = { ...solve(maze, mouse, cell), start: performance.now() + delay };
   if (still.matches) draw(run.start);
 }
 
@@ -84,11 +107,54 @@ function strokePath(from, to) {
   ctx.stroke();
 }
 
-function drawCheese(size) {
-  const [x, y] = center(cheese);
+function drawWalls(now) {
+  ctx.strokeStyle = '#a5e3c4';
+  ctx.lineWidth = 5;
+  const progress = ripple ? (now - ripple.start) / RIPPLE_MS : 1;
+  if (progress >= 1) {
+    ctx.stroke(walls);
+    return;
+  }
+  const radius = Math.max(0, progress) * Math.hypot(width, height);
+  const circle = new Path2D();
+  circle.arc(ripple.x, ripple.y, radius, 0, 7);
+  const outside = new Path2D(circle);
+  outside.rect(0, 0, width, height);
+
+  ctx.save();
+  ctx.clip(outside, 'evenodd');
+  ctx.stroke(ripple.oldWalls);
+  ctx.restore();
+  ctx.save();
+  ctx.clip(circle);
+  ctx.stroke(walls);
+  ctx.restore();
+  ctx.strokeStyle = '#ffcb2e';
+  ctx.lineWidth = 10 * (1 - progress);
+  ctx.stroke(circle);
+}
+
+function drawCrumbs(now) {
+  for (const crumb of crumbs) {
+    const at = crumbAt(crumb, now);
+    if (!at) continue;
+    ctx.fillStyle = crumb.color;
+    ctx.beginPath();
+    ctx.arc(at.x, at.y, at.size, 0, 7);
+    ctx.fill();
+  }
+}
+
+function drawTreat(size) {
+  const [x, y] = center(treat.cell);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size, size);
+  if (treat.isMuffin) {
+    ctx.drawImage(muffin, -16, -16, 32, 32);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#ffcb2e';
   ctx.beginPath();
   ctx.moveTo(-13, 3);
@@ -178,14 +244,13 @@ function draw(now) {
     ctx.setLineDash([]);
   }
 
-  ctx.strokeStyle = '#a5e3c4';
-  ctx.lineWidth = 5;
-  ctx.stroke(walls);
+  drawWalls(now);
 
   const arrivedAt = EXPLORE_MS + (last / CELLS_PER_SECOND) * 1000;
   const eaten = still.matches ? 0 : Math.min(1, Math.max(0, (elapsed - arrivedAt) / 300));
-  if (eaten < 1) drawCheese(1 - eaten);
+  if (eaten < 1 && (still.matches || now >= run.start)) drawTreat(1 - eaten);
   drawMouse(progress, now);
+  drawCrumbs(now);
 
   if (!still.matches && elapsed > arrivedAt + REST_MS) chase(pick(maze.cells.filter((c) => c !== mouse)));
 }
@@ -202,7 +267,7 @@ canvas.addEventListener('pointerdown', (event) => {
   const cell = y * maze.cols + x;
   if (maze.cells.includes(cell) && cell !== mouse) chase(cell);
 });
-document.querySelector('button').addEventListener('click', build);
+button.addEventListener('click', pressMuffin);
 still.addEventListener('change', build);
 
 const observer = new ResizeObserver(build);
