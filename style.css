@@ -66,7 +66,7 @@ p {
   margin-top: 1.75rem;
 }
 
-a {
+.actions a {
   padding: 0.7rem 1.2rem;
   border: 2px solid var(--cheese);
   border-radius: 0.5rem;
@@ -74,6 +74,33 @@ a {
   color: var(--ink);
   font: 600 1rem/1.2 Figtree, system-ui, sans-serif;
   text-decoration: none;
+}
+
+.work {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.work > li > :first-child {
+  display: inline-block;
+  padding-block: 0.4rem 0.1rem;
+  font-weight: 600;
+}
+
+.work p {
+  font-size: 1rem;
+}
+
+.work a {
+  color: var(--cheese);
+  text-underline-offset: 0.2em;
+}
+
+.work a:hover {
+  color: var(--paper);
 }
 
 button {
@@ -92,7 +119,7 @@ svg {
   transition: transform 0.15s;
 }
 
-a:hover {
+.actions a:hover {
   background: var(--paper);
   border-color: var(--paper);
 }
@@ -103,6 +130,12 @@ button:hover svg {
 
 button:active svg {
   transform: scale(1.1, 0.8);
+}
+
+@media (min-width: 60rem) {
+  main {
+    padding-top: 18svh;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
