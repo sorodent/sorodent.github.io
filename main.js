@@ -1,9 +1,10 @@
 import { burst, crumbAt } from './crumbs.js';
-import { generate, neighbor, solve, N, E, S, W } from './maze.js';
+import { generate, neighbor, solve, spots, N, E, S, W } from './maze.js';
 
 const canvas = document.querySelector('canvas');
 const card = document.querySelector('section');
 const button = document.querySelector('button');
+const tiles = [...document.querySelectorAll('nav a')];
 const ctx = canvas.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -11,6 +12,7 @@ const CELL = 44;
 const EXPLORE_MS = 700;
 const CELLS_PER_SECOND = 9;
 const REST_MS = 900;
+const PROJECT_RUN_S = 2.5;
 const RIPPLE_MS = 800;
 
 const muffin = new Image();
@@ -18,6 +20,7 @@ muffin.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serial
 
 let width, height, cw, ch, maze, walls, mouse, treat, run, ripple;
 let crumbs = [];
+let homes = [];
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const center = (cell) => [((cell % maze.cols) + 0.5) * cw, (Math.floor(cell / maze.cols) + 0.5) * ch];
@@ -45,7 +48,27 @@ function build() {
   walls = wallPath();
   ripple = null;
   if (!maze.cells.includes(mouse)) mouse = maze.cells[0];
-  chase(pick(maze.cells.filter((c) => c !== mouse)));
+  homes = spots(maze, tiles.length, mouse);
+  tiles.forEach((tile, i) => {
+    const [x, y] = center(homes[i] ?? maze.cells[0]);
+    tile.style.left = `${x}px`;
+    tile.style.top = `${y}px`;
+  });
+  follow();
+}
+
+const wander = () => chase(pick(maze.cells.filter((c) => c !== mouse && !homes.includes(c))));
+
+// Sends the mouse to the project named in the address, or back to looking for cheese.
+function follow() {
+  const at = tiles.findIndex((tile) => tile.hash === location.hash);
+  tiles.forEach((tile, i) => (i === at ? tile.setAttribute('aria-current', 'true') : tile.removeAttribute('aria-current')));
+  if (at < 0) return wander();
+  treat = null;
+  run = { ...solve(maze, mouse, homes[at]), start: performance.now() };
+  if (run.path.length > 1) run.path.pop();
+  run.speed = Math.max(CELLS_PER_SECOND, run.path.length / PROJECT_RUN_S);
+  if (still.matches) draw(run.start);
 }
 
 function wallPath() {
@@ -71,6 +94,7 @@ function wallPath() {
 }
 
 function pressMuffin() {
+  location.hash = '';
   const oldWalls = walls;
   build();
   if (!still.matches) {
@@ -87,7 +111,7 @@ function pressMuffin() {
 
 function chase(cell, isMuffin = false, delay = 0) {
   treat = { cell, isMuffin };
-  run = { ...solve(maze, mouse, cell), start: performance.now() + delay };
+  run = { ...solve(maze, mouse, cell), start: performance.now() + delay, speed: CELLS_PER_SECOND };
   if (still.matches) draw(run.start);
 }
 
@@ -222,7 +246,7 @@ function draw(now) {
   const last = run.path.length - 1;
   const progress = still.matches
     ? 0
-    : Math.min(last, Math.max(0, ((elapsed - EXPLORE_MS) / 1000) * CELLS_PER_SECOND));
+    : Math.min(last, Math.max(0, ((elapsed - EXPLORE_MS) / 1000) * run.speed));
   const searched = still.matches ? 1 : Math.min(1, elapsed / EXPLORE_MS);
   mouse = run.path[Math.round(progress)];
 
@@ -246,13 +270,13 @@ function draw(now) {
 
   drawWalls(now);
 
-  const arrivedAt = EXPLORE_MS + (last / CELLS_PER_SECOND) * 1000;
+  const arrivedAt = EXPLORE_MS + (last / run.speed) * 1000;
   const eaten = still.matches ? 0 : Math.min(1, Math.max(0, (elapsed - arrivedAt) / 300));
-  if (eaten < 1 && (still.matches || now >= run.start)) drawTreat(1 - eaten);
+  if (treat && eaten < 1 && (still.matches || now >= run.start)) drawTreat(1 - eaten);
   drawMouse(progress, now);
   drawCrumbs(now);
 
-  if (!still.matches && elapsed > arrivedAt + REST_MS) chase(pick(maze.cells.filter((c) => c !== mouse)));
+  if (treat && !still.matches && elapsed > arrivedAt + REST_MS) wander();
 }
 
 function frame(now) {
@@ -265,9 +289,14 @@ canvas.addEventListener('pointerdown', (event) => {
   const x = Math.floor((event.clientX - box.left) / cw);
   const y = Math.floor((event.clientY - box.top) / ch);
   const cell = y * maze.cols + x;
-  if (maze.cells.includes(cell) && cell !== mouse) chase(cell);
+  if (!maze.cells.includes(cell) || cell === mouse) return;
+  location.hash = '';
+  chase(cell);
 });
 button.addEventListener('click', pressMuffin);
+addEventListener('hashchange', () => {
+  if (location.hash || !treat) follow();
+});
 still.addEventListener('change', build);
 
 const observer = new ResizeObserver(build);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, neighbor, solve, N, E, S, W } from './maze.js';
+import { generate, neighbor, solve, spots, N, E, S, W } from './maze.js';
 
 const linkCount = (maze) =>
   maze.cells.reduce((sum, c) => sum + [N, E, S, W].filter((d) => maze.links[c] & d).length, 0) / 2;
@@ -37,4 +37,19 @@ test('the path only walks through open walls', () => {
     const step = [N, E, S, W].find((d) => neighbor(maze, path[i - 1], d) === path[i]);
     assert.ok(maze.links[path[i - 1]] & step);
   }
+});
+
+test('spots are different dead ends and skip the avoided cell', () => {
+  const maze = generate(20, 12);
+  const first = spots(maze, 4, -1, () => 0)[0];
+  const cells = spots(maze, 4, first, () => 0);
+  assert.equal(new Set(cells).size, 4);
+  assert.ok(!cells.includes(first));
+  for (const cell of cells) assert.ok([N, E, S, W].includes(maze.links[cell]));
+});
+
+test('spots fall back to any cell in a tiny maze', () => {
+  const maze = generate(5, 1);
+  assert.equal(new Set(spots(maze, 4)).size, 4);
+  assert.deepEqual(spots(generate(1, 1, new Set([0])), 4), []);
 });

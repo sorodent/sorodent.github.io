@@ -33,20 +33,78 @@ canvas {
   cursor: crosshair;
 }
 
+nav a {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  translate: -50% -50%;
+  color: var(--ink);
+  transition: left 0.8s, top 0.8s, scale 0.15s;
+}
+
+nav a::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 0.5rem;
+  background: var(--cheese);
+}
+
+nav a:hover,
+nav a[aria-current] {
+  scale: 1.2;
+}
+
+nav a[aria-current]::before {
+  background: var(--paper);
+}
+
+nav svg {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
 section {
   position: relative;
-  width: min(100%, 38rem);
+  display: grid;
+  gap: 1.25rem;
+  width: min(100%, 34rem);
   padding: clamp(1.25rem, 4vw, 3rem);
 }
 
 h1 {
   font: 400 clamp(2.75rem, 13vw, 5.75rem)/1 "Dela Gothic One", Figtree, sans-serif;
   letter-spacing: -0.03em;
-  margin-bottom: 1.25rem;
+}
+
+h2 {
+  font: 600 1.5rem/1.2 Figtree, system-ui, sans-serif;
+  margin-bottom: 0.4rem;
+}
+
+/* Panels share one cell, so the card keeps its size and the maze stays put. */
+.panels {
+  grid-area: 2 / 1;
+  display: grid;
+}
+
+article {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+article:not(:target, #hello),
+.panels:has(:target) #hello:not(:target) {
+  visibility: hidden;
 }
 
 p {
-  max-width: 30rem;
   text-wrap: pretty;
 }
 
@@ -59,16 +117,9 @@ p {
   font-weight: 600;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 1.25rem;
-  margin-top: 1.75rem;
-}
-
-.actions a {
+article a {
+  margin-top: auto;
   padding: 0.7rem 1.2rem;
-  border: 2px solid var(--cheese);
   border-radius: 0.5rem;
   background: var(--cheese);
   color: var(--ink);
@@ -76,34 +127,18 @@ p {
   text-decoration: none;
 }
 
-.work {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 1.75rem;
-  padding: 0;
-  list-style: none;
+.answer + a {
+  margin-top: 1.5rem;
 }
 
-.work > li > :first-child {
-  display: inline-block;
-  padding-block: 0.4rem 0.1rem;
-  font-weight: 600;
-}
-
-.work p {
-  font-size: 1rem;
-}
-
-.work a {
-  color: var(--cheese);
-  text-underline-offset: 0.2em;
-}
-
-.work a:hover {
-  color: var(--paper);
+article a:hover {
+  background: var(--paper);
 }
 
 button {
+  position: relative;
+  grid-area: 2 / 1;
+  place-self: end;
   padding: 0;
   border: 0;
   border-radius: 0.75rem;
@@ -111,17 +146,12 @@ button {
   cursor: pointer;
 }
 
-svg {
+button svg {
   display: block;
   width: 4rem;
   height: 4rem;
   transform-origin: 50% 100%;
   transition: transform 0.15s;
-}
-
-.actions a:hover {
-  background: var(--paper);
-  border-color: var(--paper);
 }
 
 button:hover svg {
@@ -132,14 +162,9 @@ button:active svg {
   transform: scale(1.1, 0.8);
 }
 
-@media (min-width: 60rem) {
-  main {
-    padding-top: 18svh;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  svg {
+  nav a,
+  button svg {
     transition: none;
   }
 }

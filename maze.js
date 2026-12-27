@@ -74,3 +74,18 @@ export function solve(maze, from, to) {
   for (let cell = to; cell !== -1 && cameFrom.has(cell); cell = cameFrom.get(cell)) path.unshift(cell);
   return { path, explored };
 }
+
+// Picks cells far apart, at dead ends when there are enough, so nothing has to walk past them.
+export function spots(maze, count, avoid = -1, random = Math.random) {
+  const free = maze.cells.filter((cell) => cell !== avoid);
+  const ends = free.filter((cell) => [N, E, S, W].includes(maze.links[cell]));
+  const pool = ends.length < count ? free : ends;
+  const gap = (a, b) =>
+    Math.hypot((a % maze.cols) - (b % maze.cols), Math.floor(a / maze.cols) - Math.floor(b / maze.cols));
+  const chosen = pool.length ? [pool[Math.floor(random() * pool.length)]] : [];
+  while (chosen.length < Math.min(count, pool.length)) {
+    const room = (cell) => Math.min(...chosen.map((other) => gap(cell, other)));
+    chosen.push(pool.reduce((best, cell) => (room(cell) > room(best) ? cell : best)));
+  }
+  return chosen;
+}
